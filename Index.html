@@ -1,0 +1,816 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lucky U Enterprise — Sales Logger</title>
+  <!-- Load Tailwind CSS for modern, responsive styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Inter font from Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+              900: '#064e3b',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Smooth scrolling and subtle custom scrollbar */
+    html { scroll-behavior: smooth; }
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    /* Simple fade-in animation for table rows and toasts */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Top Navigation Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <!-- Ledger/Growth SVG Icon -->
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18M7 16l4-4 4 4 5-6" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">Lucky U Enterprise</h1>
+          <p class="text-xs text-slate-500">Daily Sales &amp; Revenue Logger</p>
+        </div>
+      </div>
+
+      <!-- Header Actions: Currency Switcher & Export CSV -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div class="inline-flex items-center bg-slate-100 rounded-xl p-1 border border-slate-200" role="group" aria-label="Currency selector">
+          <button id="currencyNgnBtn" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer bg-white text-brand-700 shadow-sm">
+            ₦ NGN
+          </button>
+          <button id="currencyUsdBtn" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer text-slate-600 hover:text-slate-900">
+            $ USD
+          </button>
+        </div>
+
+        <button id="exportCsvBtn" type="button" class="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white text-sm font-medium rounded-xl shadow-sm transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          Export CSV
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Toast Notification Banner (Replaces alert) -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Custom Confirmation Modal (Replaces confirm) -->
+    <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+      <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-sm w-full p-6 animate-fade-in">
+        <h3 id="confirmTitle" class="text-lg font-bold text-slate-900">Delete Entry?</h3>
+        <p id="confirmMessage" class="text-sm text-slate-600 mt-2">Are you sure you want to remove this sale record? This action cannot be undone.</p>
+        <div class="mt-6 flex items-center justify-end gap-3">
+          <button id="confirmCancelBtn" type="button" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 text-sm font-medium hover:bg-slate-50 transition cursor-pointer">
+            Cancel
+          </button>
+          <button id="confirmOkBtn" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-sm transition cursor-pointer">
+            Delete
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- KPI Summary Dashboard Cards -->
+    <section aria-label="Sales Summary">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500" id="summaryScopeLabel">Summary for Selected Date</h2>
+        <span class="text-xs text-slate-400">Saved locally in your browser</span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <!-- Total Revenue Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition">
+          <div class="flex items-center justify-between">
+            <p class="text-sm font-medium text-slate-500">Total Sales Revenue</p>
+            <span class="w-9 h-9 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </span>
+          </div>
+          <p id="kpiRevenue" class="mt-3 text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">₦0.00</p>
+          <p id="kpiAllTimeRevenue" class="mt-1 text-xs text-slate-400 tabular-nums">All-time: ₦0.00</p>
+        </div>
+
+        <!-- Total Items Sold Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition">
+          <div class="flex items-center justify-between">
+            <p class="text-sm font-medium text-slate-500">Total Items Sold</p>
+            <span class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+              </svg>
+            </span>
+          </div>
+          <p id="kpiItems" class="mt-3 text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">0</p>
+          <p id="kpiAllTimeItems" class="mt-1 text-xs text-slate-400 tabular-nums">All-time: 0 items</p>
+        </div>
+
+        <!-- Number of Transactions Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition">
+          <div class="flex items-center justify-between">
+            <p class="text-sm font-medium text-slate-500">Transactions</p>
+            <span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+              </svg>
+            </span>
+          </div>
+          <p id="kpiTransactions" class="mt-3 text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">0</p>
+          <p id="kpiAllTimeTransactions" class="mt-1 text-xs text-slate-400 tabular-nums">All-time: 0 sales</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Workspace Grid: Form + Sales History -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left Column: Log a New Sale Form -->
+      <section class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-bold text-slate-900">Log a New Sale</h2>
+          <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 border border-brand-100">Quick Entry</span>
+        </div>
+
+        <form id="saleForm" class="space-y-4">
+          <!-- Sale Date -->
+          <div>
+            <label for="saleDate" class="block text-sm font-medium text-slate-700 mb-1">Date</label>
+            <input type="date" id="saleDate" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition" />
+          </div>
+
+          <!-- Item / Product Name -->
+          <div>
+            <label for="itemName" class="block text-sm font-medium text-slate-700 mb-1">Item / Product Name</label>
+            <input type="text" id="itemName" placeholder="e.g., Bag of Rice (50kg)" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition" />
+          </div>
+
+          <!-- Quantity and Unit Price -->
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="quantity" class="block text-sm font-medium text-slate-700 mb-1">Quantity</label>
+              <input type="number" id="quantity" min="1" step="1" value="1" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition" />
+            </div>
+            <div>
+              <label for="unitPrice" class="block text-sm font-medium text-slate-700 mb-1">Unit Price (<span id="formCurrencySymbol">₦</span>)</label>
+              <input type="number" id="unitPrice" min="0" step="0.01" placeholder="0.00" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition" />
+            </div>
+          </div>
+
+          <!-- Auto-calculated Total Preview -->
+          <div class="bg-brand-50 border border-brand-100 rounded-xl px-4 py-3 flex items-center justify-between">
+            <span class="text-sm font-medium text-brand-900">Calculated Total</span>
+            <span id="calculatedTotal" class="text-lg font-extrabold text-brand-700 tabular-nums">₦0.00</span>
+          </div>
+
+          <!-- Payment Method -->
+          <div>
+            <label for="paymentMethod" class="block text-sm font-medium text-slate-700 mb-1">Payment Method</label>
+            <select id="paymentMethod" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition">
+              <option value="Cash">Cash</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+              <option value="POS / Card">POS / Card</option>
+              <option value="Mobile Money">Mobile Money</option>
+              <option value="Credit">Credit (Pay Later)</option>
+            </select>
+          </div>
+
+          <!-- Optional Notes -->
+          <div>
+            <label for="notes" class="block text-sm font-medium text-slate-700 mb-1">Notes <span class="text-slate-400 font-normal">(optional)</span></label>
+            <textarea id="notes" rows="2" placeholder="Customer name, receipt #, or remarks..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition resize-none"></textarea>
+          </div>
+
+          <!-- Submit Button -->
+          <button type="submit" class="w-full py-3 px-4 bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-semibold text-sm rounded-xl shadow-sm transition flex items-center justify-center gap-2 cursor-pointer">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            Save Sale Entry
+          </button>
+        </form>
+      </section>
+
+      <!-- Right Column: Searchable, Date-Navigable Sales History Table -->
+      <section class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+
+        <!-- Table Controls Header -->
+        <div class="p-5 border-b border-slate-200 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">Sales History</h2>
+              <p class="text-xs text-slate-500">Step through previous days or view all logged records.</p>
+            </div>
+
+            <!-- Date Navigation Controls -->
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-1">
+                <button id="prevDayBtn" type="button" title="Previous Day" class="p-2 rounded-lg hover:bg-white hover:shadow-xs text-slate-600 hover:text-slate-900 transition cursor-pointer">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                  </svg>
+                </button>
+                <input type="date" id="filterDate" aria-label="Filter by date" class="bg-transparent text-sm font-medium text-slate-800 px-2 py-1 focus:outline-none cursor-pointer" />
+                <button id="nextDayBtn" type="button" title="Next Day" class="p-2 rounded-lg hover:bg-white hover:shadow-xs text-slate-600 hover:text-slate-900 transition cursor-pointer">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                  </svg>
+                </button>
+              </div>
+
+              <button id="todayBtn" type="button" class="px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 transition cursor-pointer">
+                Today
+              </button>
+              <button id="toggleAllDatesBtn" type="button" class="px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 transition cursor-pointer">
+                Show All Dates
+              </button>
+            </div>
+          </div>
+
+          <!-- Search & Payment Filter Bar -->
+          <div class="flex flex-col sm:flex-row gap-3">
+            <div class="relative flex-1">
+              <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z" />
+              </svg>
+              <input type="text" id="searchInput" placeholder="Search item name or notes..." class="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition" />
+            </div>
+            <select id="paymentFilter" aria-label="Filter by payment method" class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition sm:w-44">
+              <option value="ALL">All Payments</option>
+              <option value="Cash">Cash</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+              <option value="POS / Card">POS / Card</option>
+              <option value="Mobile Money">Mobile Money</option>
+              <option value="Credit">Credit</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Responsive Table Container -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <th class="px-5 py-3.5">Date</th>
+                <th class="px-5 py-3.5">Item &amp; Notes</th>
+                <th class="px-4 py-3.5 text-right">Qty</th>
+                <th class="px-4 py-3.5 text-right">Unit Price</th>
+                <th class="px-4 py-3.5 text-right">Total</th>
+                <th class="px-4 py-3.5">Payment</th>
+                <th class="px-5 py-3.5 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="salesTableBody" class="divide-y divide-slate-100 text-sm">
+              <!-- Populated dynamically by JavaScript -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="hidden py-14 px-6 text-center">
+          <div class="w-12 h-12 mx-auto rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+          </div>
+          <h3 class="text-sm font-semibold text-slate-800">No sales found for this view</h3>
+          <p class="text-xs text-slate-500 mt-1">Log a new sale on the left, change the date, or clear your search filter.</p>
+        </div>
+
+        <!-- Table Footer -->
+        <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500">
+          <span id="tableCountLabel">Showing 0 entries</span>
+          <button id="clearAllBtn" type="button" class="text-rose-600 hover:text-rose-700 font-medium self-start sm:self-auto transition cursor-pointer">
+            Clear All Data
+          </button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center text-xs text-slate-400">
+    &copy; <span id="footerYear"></span> Lucky U Enterprise &bull; Static offline-ready sales logger powered by browser localStorage.
+  </footer>
+
+  <script>
+    /**
+     * Lucky U Enterprise — Sales Logger Application Logic
+     * All data is persisted in browser localStorage under STORAGE_KEY.
+     */
+    const STORAGE_KEY = 'lucky_u_enterprise_sales_v1';
+    const CURRENCY_KEY = 'lucky_u_enterprise_currency_v1';
+
+    // Application state
+    let sales = [];
+    let currentCurrency = 'NGN'; // 'NGN' (₦) or 'USD' ($)
+    let showAllDates = false;
+    let pendingConfirmAction = null;
+
+    // Helper: Get today's date in YYYY-MM-DD (local time)
+    function getTodayISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    // Helper: Shift a YYYY-MM-DD string by +/- days
+    function shiftDate(isoDate, deltaDays) {
+      const parts = isoDate.split('-').map(Number);
+      const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+      dt.setDate(dt.getDate() + deltaDays);
+      const y = dt.getFullYear();
+      const m = String(dt.getMonth() + 1).padStart(2, '0');
+      const d = String(dt.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    // Helper: Format YYYY-MM-DD into a friendly display string
+    function formatDisplayDate(isoDate) {
+      if (!isoDate) return '';
+      const parts = isoDate.split('-').map(Number);
+      const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+      return dt.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      });
+    }
+
+    // Helper: Currency symbol & formatted amount
+    function getCurrencySymbol() {
+      return currentCurrency === 'USD' ? '$' : '₦';
+    }
+
+    function formatMoney(amount) {
+      const num = Number(amount) || 0;
+      return `${getCurrencySymbol()}${num.toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })}`;
+    }
+
+    // Helper: Escape HTML to prevent XSS from user inputs
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Load sales and currency preference from localStorage
+    function loadState() {
+      try {
+        const savedSales = localStorage.getItem(STORAGE_KEY);
+        sales = savedSales ? JSON.parse(savedSales) : [];
+        if (!Array.isArray(sales)) sales = [];
+      } catch (err) {
+        console.error('Failed to load sales from localStorage:', err);
+        sales = [];
+      }
+
+      try {
+        const savedCurrency = localStorage.getItem(CURRENCY_KEY);
+        if (savedCurrency === 'NGN' || savedCurrency === 'USD') {
+          currentCurrency = savedCurrency;
+        }
+      } catch (err) {
+        console.error('Failed to load currency preference:', err);
+      }
+    }
+
+    // Persist sales array to localStorage
+    function saveSales() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(sales));
+      } catch (err) {
+        console.error('Failed to save sales:', err);
+        showToast('Could not save data to localStorage.', 'error');
+      }
+    }
+
+    // Show a non-blocking toast notification
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colorClasses =
+        type === 'error'
+          ? 'bg-rose-600 text-white'
+          : type === 'info'
+          ? 'bg-slate-800 text-white'
+          : 'bg-brand-600 text-white';
+
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-sm font-medium animate-fade-in ${colorClasses}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 250);
+      }, 2800);
+    }
+
+    // Open custom confirmation modal (replaces native confirm)
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      pendingConfirmAction = onConfirm;
+      const modal = document.getElementById('confirmModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirmModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      pendingConfirmAction = null;
+    }
+
+    // Update currency switcher UI and re-render figures
+    function setCurrency(currency) {
+      currentCurrency = currency;
+      try {
+        localStorage.setItem(CURRENCY_KEY, currency);
+      } catch (err) {
+        console.error(err);
+      }
+
+      const ngnBtn = document.getElementById('currencyNgnBtn');
+      const usdBtn = document.getElementById('currencyUsdBtn');
+      if (currency === 'NGN') {
+        ngnBtn.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer bg-white text-brand-700 shadow-sm';
+        usdBtn.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer text-slate-600 hover:text-slate-900';
+      } else {
+        usdBtn.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer bg-white text-brand-700 shadow-sm';
+        ngnBtn.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer text-slate-600 hover:text-slate-900';
+      }
+
+      document.getElementById('formCurrencySymbol').textContent = getCurrencySymbol();
+      updateCalculatedTotal();
+      render();
+    }
+
+    // Update live auto-calculated total in the form
+    function updateCalculatedTotal() {
+      const qty = parseFloat(document.getElementById('quantity').value) || 0;
+      const price = parseFloat(document.getElementById('unitPrice').value) || 0;
+      const total = qty * price;
+      document.getElementById('calculatedTotal').textContent = formatMoney(total);
+    }
+
+    // Filter sales based on current date mode, search query, and payment method
+    function getFilteredSales() {
+      const selectedDate = document.getElementById('filterDate').value;
+      const search = document.getElementById('searchInput').value.trim().toLowerCase();
+      const payment = document.getElementById('paymentFilter').value;
+
+      return sales
+        .filter((entry) => {
+          if (!showAllDates && selectedDate && entry.date !== selectedDate) return false;
+          if (payment !== 'ALL' && entry.paymentMethod !== payment) return false;
+          if (search) {
+            const haystack = `${entry.itemName} ${entry.notes || ''} ${entry.paymentMethod}`.toLowerCase();
+            if (!haystack.includes(search)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => {
+          if (b.date !== a.date) return b.date.localeCompare(a.date);
+          return (b.createdAt || 0) - (a.createdAt || 0);
+        });
+    }
+
+    // Get badge classes for payment method
+    function getPaymentBadge(method) {
+      const map = {
+        Cash: 'bg-emerald-50 text-emerald-700 border-emerald-100',
+        'Bank Transfer': 'bg-blue-50 text-blue-700 border-blue-100',
+        'POS / Card': 'bg-indigo-50 text-indigo-700 border-indigo-100',
+        'Mobile Money': 'bg-purple-50 text-purple-700 border-purple-100',
+        Credit: 'bg-amber-50 text-amber-700 border-amber-100',
+      };
+      return map[method] || 'bg-slate-100 text-slate-700 border-slate-200';
+    }
+
+    // Main render function: updates KPIs and table
+    function render() {
+      const filtered = getFilteredSales();
+      const selectedDate = document.getElementById('filterDate').value;
+
+      // Update summary scope label
+      const scopeLabel = document.getElementById('summaryScopeLabel');
+      if (showAllDates) {
+        scopeLabel.textContent = 'Summary for All Dates';
+      } else if (selectedDate === getTodayISO()) {
+        scopeLabel.textContent = `Summary for Today (${formatDisplayDate(selectedDate)})`;
+      } else {
+        scopeLabel.textContent = `Summary for ${formatDisplayDate(selectedDate)}`;
+      }
+
+      // Update toggle button styling
+      const toggleBtn = document.getElementById('toggleAllDatesBtn');
+      if (showAllDates) {
+        toggleBtn.className = 'px-3 py-2 text-xs font-semibold rounded-xl border border-brand-600 bg-brand-600 text-white transition cursor-pointer';
+        toggleBtn.textContent = 'Viewing All Dates';
+      } else {
+        toggleBtn.className = 'px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 transition cursor-pointer';
+        toggleBtn.textContent = 'Show All Dates';
+      }
+
+      // Calculate filtered KPIs
+      const filteredRevenue = filtered.reduce((sum, s) => sum + s.total, 0);
+      const filteredItems = filtered.reduce((sum, s) => sum + s.quantity, 0);
+      const filteredCount = filtered.length;
+
+      // Calculate all-time KPIs
+      const allRevenue = sales.reduce((sum, s) => sum + s.total, 0);
+      const allItems = sales.reduce((sum, s) => sum + s.quantity, 0);
+      const allCount = sales.length;
+
+      document.getElementById('kpiRevenue').textContent = formatMoney(filteredRevenue);
+      document.getElementById('kpiAllTimeRevenue').textContent = `All-time: ${formatMoney(allRevenue)}`;
+      document.getElementById('kpiItems').textContent = filteredItems.toLocaleString('en-US');
+      document.getElementById('kpiAllTimeItems').textContent = `All-time: ${allItems.toLocaleString('en-US')} items`;
+      document.getElementById('kpiTransactions').textContent = filteredCount.toLocaleString('en-US');
+      document.getElementById('kpiAllTimeTransactions').textContent = `All-time: ${allCount.toLocaleString('en-US')} sales`;
+
+      // Render table rows
+      const tbody = document.getElementById('salesTableBody');
+      const emptyState = document.getElementById('emptyState');
+      tbody.innerHTML = '';
+
+      if (filtered.length === 0) {
+        emptyState.classList.remove('hidden');
+      } else {
+        emptyState.classList.add('hidden');
+        filtered.forEach((entry) => {
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-slate-50/80 transition animate-fade-in';
+          tr.innerHTML = `
+            <td class="px-5 py-3.5 whitespace-nowrap text-slate-600 text-xs sm:text-sm">${escapeHTML(formatDisplayDate(entry.date))}</td>
+            <td class="px-5 py-3.5">
+              <div class="font-semibold text-slate-900">${escapeHTML(entry.itemName)}</div>
+              ${entry.notes ? `<div class="text-xs text-slate-500 mt-0.5">${escapeHTML(entry.notes)}</div>` : ''}
+            </td>
+            <td class="px-4 py-3.5 text-right tabular-nums font-medium text-slate-700">${entry.quantity}</td>
+            <td class="px-4 py-3.5 text-right tabular-nums text-slate-600 whitespace-nowrap">${formatMoney(entry.unitPrice)}</td>
+            <td class="px-4 py-3.5 text-right tabular-nums font-bold text-slate-900 whitespace-nowrap">${formatMoney(entry.total)}</td>
+            <td class="px-4 py-3.5 whitespace-nowrap">
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${getPaymentBadge(entry.paymentMethod)}">
+                ${escapeHTML(entry.paymentMethod)}
+              </span>
+            </td>
+            <td class="px-5 py-3.5 text-right whitespace-nowrap">
+              <button type="button" data-delete-id="${escapeHTML(entry.id)}" title="Delete entry" class="delete-btn p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer">
+                <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+
+      document.getElementById('tableCountLabel').textContent =
+        filtered.length === 1 ? 'Showing 1 entry' : `Showing ${filtered.length} entries`;
+    }
+
+    // Export currently stored sales to a downloadable CSV file
+    function exportToCSV() {
+      if (sales.length === 0) {
+        showToast('No sales data available to export yet.', 'info');
+        return;
+      }
+
+      const headers = ['Date', 'Item/Product Name', 'Quantity', `Unit Price (${currentCurrency})`, `Total (${currentCurrency})`, 'Payment Method', 'Notes'];
+      const escapeCSV = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+
+      const rows = [...sales]
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .map((s) =>
+          [
+            s.date,
+            s.itemName,
+            s.quantity,
+            s.unitPrice.toFixed(2),
+            s.total.toFixed(2),
+            s.paymentMethod,
+            s.notes || '',
+          ]
+            .map(escapeCSV)
+            .join(',')
+        );
+
+      const csvContent = [headers.map(escapeCSV).join(','), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `lucky-u-enterprise-sales-${getTodayISO()}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      showToast('CSV exported successfully!');
+    }
+
+    // Initialize event listeners and initial UI state
+    function init() {
+      loadState();
+
+      const today = getTodayISO();
+      document.getElementById('saleDate').value = today;
+      document.getElementById('filterDate').value = today;
+      document.getElementById('footerYear').textContent = new Date().getFullYear();
+
+      // Apply saved currency
+      setCurrency(currentCurrency);
+
+      // Currency toggle buttons
+      document.getElementById('currencyNgnBtn').addEventListener('click', () => setCurrency('NGN'));
+      document.getElementById('currencyUsdBtn').addEventListener('click', () => setCurrency('USD'));
+
+      // Live total calculation inputs
+      document.getElementById('quantity').addEventListener('input', updateCalculatedTotal);
+      document.getElementById('unitPrice').addEventListener('input', updateCalculatedTotal);
+
+      // Form submission
+      document.getElementById('saleForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const date = document.getElementById('saleDate').value || today;
+        const itemName = document.getElementById('itemName').value.trim();
+        const quantity = parseInt(document.getElementById('quantity').value, 10);
+        const unitPrice = parseFloat(document.getElementById('unitPrice').value);
+        const paymentMethod = document.getElementById('paymentMethod').value;
+        const notes = document.getElementById('notes').value.trim();
+
+        if (!itemName || isNaN(quantity) || quantity <= 0 || isNaN(unitPrice) || unitPrice < 0) {
+          showToast('Please enter valid item name, quantity, and price.', 'error');
+          return;
+        }
+
+        const newSale = {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          date,
+          itemName,
+          quantity,
+          unitPrice,
+          total: quantity * unitPrice,
+          paymentMethod,
+          notes,
+          createdAt: Date.now(),
+        };
+
+        sales.unshift(newSale);
+        saveSales();
+
+        // Focus table view on the date of the newly added sale
+        showAllDates = false;
+        document.getElementById('filterDate').value = date;
+
+        // Reset item-specific fields while keeping the selected date
+        document.getElementById('itemName').value = '';
+        document.getElementById('quantity').value = '1';
+        document.getElementById('unitPrice').value = '';
+        document.getElementById('notes').value = '';
+        updateCalculatedTotal();
+
+        render();
+        showToast('Sale logged and saved!');
+      });
+
+      // Date navigation controls
+      document.getElementById('prevDayBtn').addEventListener('click', () => {
+        showAllDates = false;
+        const input = document.getElementById('filterDate');
+        input.value = shiftDate(input.value || today, -1);
+        render();
+      });
+
+      document.getElementById('nextDayBtn').addEventListener('click', () => {
+        showAllDates = false;
+        const input = document.getElementById('filterDate');
+        input.value = shiftDate(input.value || today, 1);
+        render();
+      });
+
+      document.getElementById('filterDate').addEventListener('change', () => {
+        showAllDates = false;
+        render();
+      });
+
+      document.getElementById('todayBtn').addEventListener('click', () => {
+        showAllDates = false;
+        document.getElementById('filterDate').value = today;
+        render();
+      });
+
+      document.getElementById('toggleAllDatesBtn').addEventListener('click', () => {
+        showAllDates = !showAllDates;
+        render();
+      });
+
+      // Search & payment filter
+      document.getElementById('searchInput').addEventListener('input', render);
+      document.getElementById('paymentFilter').addEventListener('change', render);
+
+      // Export CSV
+      document.getElementById('exportCsvBtn').addEventListener('click', exportToCSV);
+
+      // Delegate delete button clicks in the table
+      document.getElementById('salesTableBody').addEventListener('click', (e) => {
+        const btn = e.target.closest('.delete-btn');
+        if (!btn) return;
+        const id = btn.getAttribute('data-delete-id');
+        openConfirmModal(
+          'Delete Sale Entry?',
+          'Are you sure you want to permanently remove this sale record?',
+          () => {
+            sales = sales.filter((s) => s.id !== id);
+            saveSales();
+            render();
+            showToast('Sale entry deleted.', 'info');
+          }
+        );
+      });
+
+      // Clear all data button
+      document.getElementById('clearAllBtn').addEventListener('click', () => {
+        if (sales.length === 0) {
+          showToast('There is no data to clear.', 'info');
+          return;
+        }
+        openConfirmModal(
+          'Clear All Sales Data?',
+          'This will permanently delete every logged sale in this browser. Consider exporting a CSV backup first.',
+          () => {
+            sales = [];
+            saveSales();
+            render();
+            showToast('All sales data cleared.', 'info');
+          }
+        );
+      });
+
+      // Confirm modal buttons
+      document.getElementById('confirmCancelBtn').addEventListener('click', closeConfirmModal);
+      document.getElementById('confirmOkBtn').addEventListener('click', () => {
+        if (typeof pendingConfirmAction === 'function') {
+          pendingConfirmAction();
+        }
+        closeConfirmModal();
+      });
+    }
+
+    // Boot application when DOM is ready
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
+```
